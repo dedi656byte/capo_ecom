@@ -260,7 +260,7 @@
         }
       }, err,
         h('section', { class: 'panel' }, h('h2', null, 'La boutique'), h('div', { class: 'fgrid' },
-          text('shopName', 'Nom de la boutique *'), text('tagline', 'Slogan'), text('announcement', 'Bandeau d’annonce', 'Message affiché en haut du site. Laissez vide pour le masquer.'), text('aboutText', 'Notre histoire', 'Séparez les paragraphes par une ligne vide.', true))),
+          text('shopName', 'Nom de la boutique *'), text('tagline', 'Slogan'), text('announcement', 'Bandeau défilant (annonces)', 'Séparez plusieurs annonces par le signe |. Elles défilent en haut du site. Laissez vide pour masquer le bandeau.', true), text('aboutText', 'Notre histoire', 'Séparez les paragraphes par une ligne vide.', true))),
         h('section', { class: 'panel' }, h('h2', null, 'Images'), h('div', { class: 'fgrid' }, imgPicker('Image d’accueil (bannière)', function () { return hero; }, function (v) { hero = v; }, 'hero'), imgPicker('Image « Notre histoire »', function () { return about; }, function (v) { about = v; }, 'about'))),
         h('section', { class: 'panel' }, h('h2', null, 'Contact'), h('div', { class: 'fgrid' },
           text('phone', 'Téléphone'), text('whatsapp', 'WhatsApp de la boutique *', 'Les commandes arrivent sur ce numéro. Format international sans « + », ex. 2250700000000.'), text('email', 'E-mail', null, false, 'email'), text('address', 'Adresse'), text('hours', 'Horaires'))),

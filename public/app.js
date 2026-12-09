@@ -15,7 +15,7 @@
   }
   function saveCart(c) { try { localStorage.setItem(CART_KEY, JSON.stringify(c)); } catch (e) { /* stockage indisponible */ } badge(); }
   function cartCount() { return readCart().reduce(function (n, l) { return n + l.qty; }, 0); }
-  function badge() { C.$('#cart-n').textContent = cartCount(); }
+  function badge() { var b = C.$('#cart-n'), n = cartCount(), old = b.textContent; b.textContent = n; b.hidden = n === 0; if (String(n) !== old) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } }
   function addToCart(id, qty, max) {
     var c = readCart(), l = c.filter(function (x) { return x.id === id; })[0];
     if (l) l.qty = Math.min(max || 99, l.qty + qty); else c.push({ id: id, qty: Math.min(max || 99, qty) });
@@ -49,6 +49,15 @@
     setTitle(title);
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
+    reveal();
+  }
+  var RV = '.sec-head, .page-title, .reasons > div, .cat, .card, .banner, .cta-band, .about > *, .form-block, .panel-navy, .card-white, .chan, .line, .summary, .infol';
+  var io = null;
+  function reveal() {
+    var els = C.$$(RV, app);
+    if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('rv', 'in'); }); return; }
+    if (!io) io = new IntersectionObserver(function (en) { en.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }); }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+    els.forEach(function (e, i) { e.style.setProperty('--i', String(Math.min(i % 4, 3))); e.classList.add('rv'); io.observe(e); });
   }
   function loading() { app.replaceChildren(h('p', { class: 'wrap loading' }, 'Chargement…')); }
   function failure(e) {
@@ -68,7 +77,6 @@
         h('h3', null, p.name),
         priceEl(p)));
   }
-  var TILE = ['#0B6B3F', '#C2540A', '#2F4B7C', '#8A3B5F', '#8A6414', '#1F6F78'];
   function qtyBox(value, max, onChange) {
     var out = h('output', { 'aria-live': 'polite' }, value), v = value;
     var minus = h('button', { type: 'button', 'aria-label': 'Diminuer la quantité' }, '−');
@@ -84,37 +92,43 @@
 
   /* ---------- Vues ---------- */
   function home() {
-    var s = shop.settings;
+    var s = shop.settings, wa = digits(s.whatsapp);
     return Promise.all([C.api('GET', '/api/products?featured=1&limit=8'), C.api('GET', '/api/products?sort=new&limit=8')]).then(function (r) {
       var feat = r[0].length ? r[0] : r[1];
       var hero = h('section', { class: 'hero' },
         C.HEX32.test(s.heroImage || '') ? h('img', { class: 'hero-img', src: C.blob(s.heroImage), alt: '' }) : null,
         h('div', { class: 'hero-shade' }),
-        h('div', { class: 'wrap hero-inner' },
-          h('h1', null, s.shopName || 'Boutique'),
-          h('p', { class: 'lead' }, s.tagline || ''),
+        h('div', { class: 'wrap hero-inner' }, h('div', { class: 'hero-in' },
+          h('h1', null, s.tagline || s.shopName || 'Boutique'),
+          h('p', { class: 'lead' }, s.shopName ? 'Bienvenue chez ' + s.shopName + '. Commandez en quelques clics, nous finalisons avec vous sur WhatsApp.' : ''),
           h('div', { class: 'hero-actions' },
-            h('a', { class: 'btn btn-orange', href: '#/boutique' }, 'Voir la boutique'),
-            h('a', { class: 'btn btn-ghost', href: '#/suivi' }, 'Suivre ma commande'))));
-      var cats = shop.categories.length ? h('section', { class: 'sec' }, h('div', { class: 'wrap' },
-        h('div', { class: 'sec-head' }, h('h2', null, 'Nos univers')),
-        h('div', { class: 'cats' }, shop.categories.map(function (c, i) {
-          var a = h('a', { class: 'cat', href: '#/boutique?cat=' + encodeURIComponent(c.category) }, h('strong', null, c.category), h('span', null, c.n + (c.n > 1 ? ' articles' : ' article')));
-          a.style.background = TILE[i % TILE.length];
-          return a;
-        })))) : null;
-      var best = h('section', { class: 'sec alt' }, h('div', { class: 'wrap' },
-        h('div', { class: 'sec-head' }, h('h2', null, 'Nos coups de cœur'), h('a', { href: '#/boutique' }, 'Tout voir →')),
-        feat.length ? h('div', { class: 'grid' }, feat.map(card)) : h('p', { class: 'empty' }, 'Les premiers produits arrivent bientôt.')));
+            h('a', { class: 'btn btn-white', href: '#/boutique' }, 'Voir les produits'),
+            h('a', { class: 'btn btn-ghost', href: '#/suivi' }, 'Suivre ma commande')))));
+      function reason(n, t, p) { return h('div', null, h('span', { class: 'num' }, n), h('h3', null, t), h('p', null, p)); }
       var reasons = h('section', { class: 'sec' }, h('div', { class: 'wrap' }, h('div', { class: 'reasons' },
-        h('div', null, h('h3', null, 'Livraison rapide'), h('p', null, 'Nous livrons à domicile' + (s.freeDeliveryFrom > 0 ? ', gratuitement dès ' + C.fcfa(s.freeDeliveryFrom) + ' d’achats.' : '.'))),
-        s.pickupEnabled ? h('div', null, h('h3', null, 'Retrait en boutique'), h('p', null, 'Passez commande en ligne et venez la chercher' + (s.address ? ' : ' + s.address + '.' : '.'))) : null,
-        h('div', null, h('h3', null, 'Commande par WhatsApp'), h('p', null, 'Pas de carte bancaire : le vendeur finalise la vente avec vous sur WhatsApp.')),
-        h('div', null, h('h3', null, 'On vous répond'), h('p', null, s.hours ? s.hours : 'Contactez-nous par téléphone ou WhatsApp.')))));
-      var about = s.aboutText ? h('section', { class: 'sec alt' }, h('div', { class: 'wrap about' },
-        h('div', null, h('h2', null, 'Notre histoire'), s.aboutText.split(/\n{2,}/).map(function (t) { return h('p', null, t); })),
+        reason('01', 'Livraison rapide', 'Nous livrons à domicile' + (s.freeDeliveryFrom > 0 ? ', gratuitement dès ' + C.fcfa(s.freeDeliveryFrom) + ' d’achats.' : '.')),
+        reason('02', s.pickupEnabled ? 'Retrait en boutique' : 'Qualité suivie', s.pickupEnabled ? 'Commandez en ligne et venez chercher votre colis' + (s.address ? ' : ' + s.address + '.' : '.') : 'Chaque produit est vérifié avant l’envoi.'),
+        reason('03', 'Commande par WhatsApp', 'Pas de carte bancaire : le vendeur finalise la vente avec vous, simplement.'),
+        reason('04', 'Suivi de commande', 'Suivez l’avancement de votre commande avec son numéro et votre téléphone.'))));
+      var best = h('section', { class: 'sec alt' }, h('div', { class: 'wrap' },
+        h('div', { class: 'sec-head' }, h('div', null, h('span', { class: 'eyebrow' }, 'Sélection'), h('h2', null, 'Nos produits phares')), h('a', { href: '#/boutique' }, 'Voir tout le catalogue →')),
+        feat.length ? h('div', { class: 'grid' }, feat.map(card)) : h('p', { class: 'empty' }, 'Les premiers produits arrivent bientôt.')));
+      var banner = h('section', { class: 'sec' }, h('div', { class: 'wrap' }, h('div', { class: 'banner' },
+        h('span', { class: 'eyebrow' }, 'Collection du moment'), h('h2', null, 'Trouvez ce qui vous correspond'),
+        h('p', null, 'Parcourez toute la boutique, ajoutez vos articles au panier et envoyez votre commande en un message.'),
+        h('div', { class: 'hero-actions' }, h('a', { class: 'btn btn-gold', href: '#/boutique' }, 'Découvrir la boutique'), wa ? h('a', { class: 'btn btn-ghost', href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener' }, 'Écrire sur WhatsApp') : null))));
+      var cats = shop.categories.length ? h('section', { class: 'sec alt' }, h('div', { class: 'wrap' },
+        h('div', { class: 'sec-head' }, h('div', null, h('span', { class: 'eyebrow' }, 'Catégories'), h('h2', null, 'Nos gammes'))),
+        h('div', { class: 'cats' }, shop.categories.map(function (c) {
+          return h('a', { class: 'cat', href: '#/boutique?cat=' + encodeURIComponent(c.category) }, h('strong', null, c.category), h('span', null, c.n + (c.n > 1 ? ' articles' : ' article') + ' · Découvrir'));
+        })))) : null;
+      var about = s.aboutText ? h('section', { class: 'sec' }, h('div', { class: 'wrap about' },
+        h('div', null, h('span', { class: 'eyebrow' }, 'À propos'), h('h2', null, 'Notre histoire'), s.aboutText.split(/\n{2,}/).map(function (t) { return h('p', null, t); })),
         h('div', { class: 'about-fig' }, C.HEX32.test(s.aboutImage || '') ? h('img', { src: C.blob(s.aboutImage), alt: '', loading: 'lazy' }) : C.ph(s.shopName || 'M')))) : null;
-      view(h('div', null, hero, h('div', { class: 'pagne', 'aria-hidden': 'true' }), cats, best, reasons, about), '');
+      var band = h('section', { class: 'sec', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'cta-band panel-navy' },
+        h('div', null, h('span', { class: 'eyebrow' }, 'Une question ?'), h('h2', null, 'Parlons de votre commande'), h('p', null, 'Notre équipe vous répond rapidement' + (s.hours ? ' · ' + s.hours : '') + '.')),
+        h('a', { class: 'btn btn-gold', href: '#/contact' }, 'Nous contacter'))));
+      view(h('div', null, hero, reasons, best, banner, cats, about, band), '');
     });
   }
 
@@ -358,26 +372,57 @@
     return Promise.resolve();
   }
 
-  function infos() {
+  var IC = {
+    chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
+    mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+    tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z',
+    pin: 'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    box: 'M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5 12 12l9-4.5M12 12v9'
+  };
+  function icon(n) {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); p.setAttribute('d', IC[n]); svg.append(p); return svg;
+  }
+  function chan(ic, title, line, sub, href, ext) {
+    return h('a', { class: 'chan', href: href, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null }, h('span', { class: 'ic' }, icon(ic)), h('span', null, h('strong', null, title), h('span', null, line), h('br'), h('small', null, sub)));
+  }
+  function contact() {
     var s = shop.settings, wa = digits(s.whatsapp);
-    view(h('div', { class: 'wrap page' }, h('h1', { class: 'page-title' }, 'Infos pratiques'),
-      h('div', { class: 'infos' },
-        h('section', null, h('h2', null, 'Livraison'), h('p', null, 'Livraison à domicile : ' + C.fcfa(s.deliveryFee || 0) + (s.freeDeliveryFrom > 0 ? ', offerte dès ' + C.fcfa(s.freeDeliveryFrom) + ' d’achats.' : '.')),
-          s.pickupEnabled ? h('p', null, 'Retrait gratuit en boutique' + (s.address ? ' : ' + s.address + '.' : '.')) : null),
-        h('section', null, h('h2', null, 'Commander'), h('p', null, 'Pas de paiement en ligne : envoyez votre commande au vendeur sur WhatsApp, il finalise la vente avec vous (paiement et livraison).')),
-        h('section', null, h('h2', null, 'Nous contacter'),
-          s.phone ? h('p', null, 'Téléphone : ', h('a', { href: 'tel:' + digits(s.phone) }, s.phone)) : null,
-          wa ? h('p', null, 'WhatsApp : ', h('a', { href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener' }, 'discuter maintenant')) : null,
-          s.email ? h('p', null, 'E-mail : ', h('a', { href: 'mailto:' + s.email }, s.email)) : null,
-          s.hours ? h('p', null, 'Horaires : ' + s.hours) : null,
-          s.address ? h('p', null, 'Adresse : ' + s.address) : null))), 'Infos pratiques');
+    view(h('div', { class: 'wrap page' },
+      h('div', { class: 'contact-top' },
+        h('div', { class: 'panel-navy' }, h('span', { class: 'eyebrow' }, 'Contact'), h('h1', null, 'Parlons de votre commande.'),
+          h('p', null, 'Nous vous accompagnons pour choisir vos articles, régler et organiser la livraison.'),
+          h('div', { class: 'minis' },
+            h('div', null, h('small', null, 'Horaires'), h('b', null, s.hours || 'Sur demande')),
+            h('div', null, h('small', null, 'Livraison'), h('b', null, s.deliveryFee ? C.fcfa(s.deliveryFee) : 'Offerte')),
+            h('div', null, h('small', null, 'Retrait'), h('b', null, s.pickupEnabled ? 'Disponible' : 'Non')))),
+        h('div', { class: 'card-white' }, h('h2', null, 'Canaux directs'),
+          wa ? chan('chat', 'WhatsApp', s.phone || '+' + wa, 'Réponse rapide', 'https://wa.me/' + wa, true) : null,
+          s.email ? chan('mail', 'E-mail', s.email, 'Réponse sous 24 h', 'mailto:' + s.email) : null,
+          s.phone ? chan('tel', 'Téléphone', s.phone, s.hours || '', 'tel:' + digits(s.phone)) : null)),
+      h('div', { class: 'contact-bot' },
+        h('div', { class: 'card-white' }, h('h2', null, 'Livraison et commande'),
+          h('ul', { class: 'infol' },
+            h('li', null, icon('box'), h('span', null, 'Livraison à domicile : ' + C.fcfa(s.deliveryFee || 0) + (s.freeDeliveryFrom > 0 ? ', offerte dès ' + C.fcfa(s.freeDeliveryFrom) + '.' : '.'))),
+            s.pickupEnabled ? h('li', null, icon('pin'), h('span', null, 'Retrait gratuit en boutique' + (s.address ? ' : ' + s.address : '') + '.')) : null,
+            h('li', null, icon('chat'), h('span', null, 'Pas de paiement en ligne : le vendeur finalise la vente avec vous sur WhatsApp.')),
+            s.hours ? h('li', null, icon('clock'), h('span', null, s.hours)) : null)),
+        h('div', { class: 'panel-navy' }, h('span', { class: 'eyebrow' }, 'Priorité'), h('h2', { style: 'font-size:1.9rem' }, 'Besoin d’une réponse immédiate ?'),
+          h('p', { style: 'margin-bottom:20px;opacity:.9' }, 'Contactez directement la boutique sur WhatsApp.'),
+          wa ? h('a', { class: 'btn btn-white', href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener' }, 'Ouvrir WhatsApp') : h('a', { class: 'btn btn-white', href: '#/boutique' }, 'Voir la boutique')))), 'Contact');
     return Promise.resolve();
   }
 
   /* ---------- Pied de page, en-tête, routeur ---------- */
   function chrome() {
-    var s = shop.settings, ann = C.$('#ann');
-    ann.hidden = !s.announcement; ann.textContent = s.announcement || '';
+    var s = shop.settings, tk = C.$('#ticker'), items = String(s.announcement || '').split(/\s*[|\n]\s*/).filter(Boolean);
+    tk.hidden = !items.length;
+    if (items.length) {
+      var reps = Math.max(2, Math.ceil(6 / items.length)), row = [];
+      for (var k = 0; k < reps * 2; k++) items.forEach(function (t) { row.push(h('span', null, t)); });
+      C.$('#track').replaceChildren.apply(C.$('#track'), row);
+    }
     C.$('#brand').textContent = s.shopName || 'Boutique';
     var wa = digits(s.whatsapp);
     C.$('#foot').replaceChildren(h('div', { class: 'wrap' },
@@ -402,7 +447,7 @@
   function route() {
     var r = parse(), my = ++token;
     C.$$('[data-nav]').forEach(function (a) {
-      var on = a.getAttribute('data-nav') === (r.name === 'produit' ? 'boutique' : r.name);
+      var on = a.getAttribute('data-nav') === (r.name === 'produit' ? 'boutique' : r.name === 'infos' ? 'contact' : r.name);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     loading();
@@ -414,11 +459,13 @@
     else if (r.name === 'commande') p = checkout();
     else if (r.name === 'merci' && /^CMD-\d+$/.test(r.arg)) p = Promise.resolve(thanks(r.arg));
     else if (r.name === 'suivi') p = tracking(r.q);
-    else if (r.name === 'infos') p = infos();
+    else if (r.name === 'contact' || r.name === 'infos') p = contact();
     else p = Promise.resolve(view(h('div', { class: 'wrap page' }, h('h1', { class: 'page-title' }, 'Page introuvable'), h('p', null, h('a', { class: 'btn btn-green', href: '#/boutique' }, 'Aller à la boutique'))), 'Introuvable'));
     p.catch(function (e) { if (my === token) failure(e); });
   }
 
+  document.documentElement.classList.add('js');
+  window.addEventListener('scroll', function () { C.$('#top').classList.toggle('scrolled', window.scrollY > 24); }, { passive: true });
   badge();
   C.api('GET', '/api/shop').then(function (d) { shop = d; chrome(); route(); }, failure);
   window.addEventListener('hashchange', function () { if (shop.settings && shop.settings.shopName !== undefined) route(); });

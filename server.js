@@ -88,14 +88,14 @@ const DEFAULT_SETTINGS = {
   freeDeliveryFrom: 50000,
   pickupEnabled: true,
   mobileMoneyInfo: 'Orange Money, MTN, Moov ou Wave au 07 00 00 00 00 (Maison Adjoua). Indiquez votre numéro de commande en référence.',
-  announcement: 'Livraison offerte dès 50 000 FCFA à Abidjan.',
+  announcement: 'Livraison offerte dès 50 000 FCFA à Abidjan | Commande simple et rapide sur WhatsApp | Produits sélectionnés avec soin',
   aboutText: 'Nous réunissons des artisans de Côte d’Ivoire autour de pièces faites main : tissus wax, maroquinerie, soins au karité et objets pour la maison. Chaque produit est choisi pour sa qualité et son histoire.',
   heroImage: '',
   aboutImage: ''
 };
 const STR_FIELDS = {
   shopName: 60, tagline: 140, phone: 30, email: 120, address: 160, hours: 120,
-  mobileMoneyInfo: 300, announcement: 140, aboutText: 800
+  mobileMoneyInfo: 300, announcement: 500, aboutText: 800
 };
 const INT_FIELDS = { deliveryFee: [0, 1000000], freeDeliveryFrom: [0, 100000000] };
 

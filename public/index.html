@@ -7,20 +7,26 @@
 <meta name="description" content="Boutique en ligne de mode, beauté et décoration faites main en Côte d’Ivoire.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=DM+Sans:opsz,wght@9..40,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..700&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="ann" id="ann" hidden></div>
+<div class="ticker" id="ticker" hidden><div class="wrap tk"><span class="live">DIRECT</span><div class="marq" aria-label="Annonces"><div class="track" id="track"></div></div></div></div>
 <header class="top" id="top">
-  <div class="wrap bar">
-    <a class="brand" href="#/" id="brand">Maison Adjoua</a>
-    <nav class="nav" aria-label="Navigation principale">
-      <a href="#/boutique" data-nav="boutique">Boutique</a>
-      <a href="#/suivi" data-nav="suivi">Suivi de commande</a>
-      <a href="#/infos" data-nav="infos">Infos pratiques</a>
-    </nav>
-    <a class="cartbtn" href="#/panier" aria-label="Voir le panier"><span>Panier</span><b id="cart-n">0</b></a>
+  <div class="wrap">
+    <div class="bar">
+      <a class="brand" href="#/" id="brand">Boutique</a>
+      <nav class="nav" aria-label="Navigation principale">
+        <a href="#/" data-nav="">Accueil</a>
+        <a href="#/boutique" data-nav="boutique">Produits</a>
+        <a href="#/suivi" data-nav="suivi">Suivi</a>
+        <a href="#/contact" data-nav="contact">Contact</a>
+      </nav>
+      <div class="icons">
+        <a class="ibtn" href="#/suivi" aria-label="Suivre ma commande"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg></a>
+        <a class="ibtn" href="#/panier" aria-label="Voir le panier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><b id="cart-n">0</b></a>
+      </div>
+    </div>
   </div>
 </header>
 <main id="app" tabindex="-1"><p class="wrap loading">Chargement…</p></main>
