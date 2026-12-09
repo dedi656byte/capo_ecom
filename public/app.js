@@ -102,7 +102,7 @@
           h('h1', null, s.tagline || s.shopName || 'Boutique'),
           h('p', { class: 'lead' }, s.shopName ? 'Bienvenue chez ' + s.shopName + '. Commandez en quelques clics, nous finalisons avec vous sur WhatsApp.' : ''),
           h('div', { class: 'hero-actions' },
-            h('a', { class: 'btn btn-white', href: '#/boutique' }, 'Voir les produits'),
+            h('a', { class: 'btn btn-green', href: '#/boutique' }, 'Voir les produits'),
             h('a', { class: 'btn btn-ghost', href: '#/suivi' }, 'Suivre ma commande')))));
       function reason(n, t, p) { return h('div', null, h('span', { class: 'num' }, n), h('h3', null, t), h('p', null, p)); }
       var reasons = h('section', { class: 'sec' }, h('div', { class: 'wrap' }, h('div', { class: 'reasons' },
