@@ -1,6 +1,6 @@
 /* Design : serif élégant, bleu marine et jaune or, cartes très arrondies, en-tête flottant vitré, bandeau défilant. */
 :root{
-  --bg:#FCFBF9; --surface:#FFFFFF; --fg:#0E1B2E; --muted:#5A6678; --line:#E9E6DF;
+  --bg:#FFFFFF; --surface:#FFFFFF; --fg:#0E1B2E; --muted:#5A6678; --line:#E8E8EC;
   --navy:#0F2747; --navy-2:#0A1D38; --on-navy:#F4F6FA; --navy-line:rgba(255,255,255,.18);
   --heading:#0F2747; --primary:#0F2747; --on-primary:#FFFFFF;
   --gold:#D4A22F; --on-gold:#1A1405; --accent-text:#8A6410;
@@ -10,16 +10,6 @@
   --display:var(--serif); --text:var(--serif);
   --r:28px; --r-sm:16px;
   color-scheme:light;
-}
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#08111F; --surface:#0F1C31; --fg:#EEF1F6; --muted:#9AA8BC; --line:#1E2E48;
-    --navy:#12315C; --navy-2:#0A2142; --heading:#EEF1F6; --primary:#3E6FB8; --on-primary:#FFFFFF;
-    --gold:#E3B23C; --accent-text:#E3B23C;
-    --danger:#FF8A80; --on-danger:#2B0907; --ok:#5BC98F; --warn:#E3B04A;
-    --glass:rgba(15,28,49,.72); --shadow:0 10px 30px rgba(0,0,0,.35); --shadow-lg:0 18px 44px rgba(0,0,0,.5);
-    color-scheme:dark;
-  }
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -97,7 +87,7 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(-
 .hero{position:relative;overflow:hidden;background:var(--bg);color:var(--fg);margin-top:-86px;min-height:min(88vh,780px);display:flex;align-items:flex-end}
 .hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:slow 22s ease-out both}
 @keyframes slow{from{transform:scale(1.08)}to{transform:scale(1)}}
-.hero-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.35) 0%,rgba(252,251,249,.55) 45%,var(--bg) 100%),linear-gradient(90deg,rgba(252,251,249,.7),transparent 70%)}
+.hero-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,.55) 45%,var(--bg) 100%),linear-gradient(90deg,rgba(255,255,255,.7),transparent 70%)}
 .hero:not(:has(.hero-img)) .hero-shade{background:radial-gradient(700px 420px at 85% 25%,color-mix(in srgb,var(--gold) 22%,transparent),transparent 70%),radial-gradient(800px 500px at 10% 0%,color-mix(in srgb,var(--navy) 10%,transparent),transparent 70%)}
 .hero-inner{position:relative;z-index:2;padding-block:150px 90px;width:100%}
 .hero h1{font:500 clamp(2.6rem,7vw,5.2rem)/1.02 var(--display);letter-spacing:-.01em;max-width:14ch;color:var(--heading)}
