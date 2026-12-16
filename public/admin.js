@@ -60,7 +60,7 @@
           stat('Produits en ligne', s.products.actifs + ' / ' + s.products.total)),
         h('div', { class: 'two' },
           h('section', { class: 'panel' }, h('h2', null, 'Stock bas'),
-            s.lowStock.length ? h('ul', { class: 'plist' }, s.lowStock.map(function (p) { return h('li', null, h('a', { href: '#/produits/' + p.id }, p.name), h('span', { class: p.stock ? 'pill warn' : 'pill no' }, p.stock ? p.stock + ' restant' + (p.stock > 1 ? 's' : '') : 'Épuisé')); })) : h('p', { class: 'muted' }, 'Aucun produit en rupture ou presque. 👍')),
+            s.lowStock.length ? h('ul', { class: 'plist' }, s.lowStock.map(function (p) { return h('li', null, h('a', { href: '#/produits/' + p.id }, p.name), h('span', { class: p.stock ? 'pill warn' : 'pill no' }, p.stock ? p.stock + ' restant' + (p.stock > 1 ? 's' : '') : 'Épuisé')); })) : h('p', { class: 'muted' }, 'Aucun produit en rupture ou presque.')),
           h('section', { class: 'panel' }, h('h2', null, 'Actions rapides'),
             h('div', { class: 'form-actions', style: 'margin-top:0' },
               h('a', { class: 'btn btn-gold', href: '#/produits/nouveau' }, 'Ajouter un produit'),

@@ -87,7 +87,6 @@ const DEFAULT_SETTINGS = {
   deliveryFee: 2000,
   freeDeliveryFrom: 50000,
   pickupEnabled: true,
-  mobileMoneyInfo: 'Orange Money, MTN, Moov ou Wave au 07 00 00 00 00 (Maison Adjoua). Indiquez votre numéro de commande en référence.',
   announcement: 'Livraison offerte dès 50 000 FCFA à Abidjan | Commande simple et rapide sur WhatsApp | Produits sélectionnés avec soin',
   aboutText: 'Nous réunissons des artisans de Côte d’Ivoire autour de pièces faites main : tissus wax, maroquinerie, soins au karité et objets pour la maison. Chaque produit est choisi pour sa qualité et son histoire.',
   heroImage: '',
@@ -95,7 +94,7 @@ const DEFAULT_SETTINGS = {
 };
 const STR_FIELDS = {
   shopName: 60, tagline: 140, phone: 30, email: 120, address: 160, hours: 120,
-  mobileMoneyInfo: 300, announcement: 500, aboutText: 800
+  announcement: 500, aboutText: 800
 };
 const INT_FIELDS = { deliveryFee: [0, 1000000], freeDeliveryFrom: [0, 100000000] };
 
@@ -106,21 +105,20 @@ async function getSettings() {
 
 async function initDb() {
   await pool.query(SCHEMA);
-  const done = await pool.query("SELECT 1 FROM settings WHERE key = 'seeded'");
-  if (done.rowCount) return;
+  const done = await pool.query("SELECT value FROM settings WHERE key = 'seeded'");
+  if (done.rowCount && done.rows[0].value === 'v2') return;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const n = await client.query('SELECT count(*)::int AS c FROM products');
-    if (n.rows[0].c === 0) {
-      for (const p of SEED) {
-        await client.query(
-          'INSERT INTO products (id, name, description, price, compare_price, category, stock, featured, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-          [p.id, p.name, p.description, p.price, p.comparePrice, p.category, p.stock, p.featured, p.sort]
-        );
-      }
+    const isFresh = !done.rowCount;
+    const list = isFresh ? SEED : SEED.filter((p) => Number(p.id.slice(1)) > 12);
+    for (const p of list) {
+      await client.query(
+        'INSERT INTO products (id, name, description, price, compare_price, category, stock, featured, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING',
+        [p.id, p.name, p.description, p.price, p.comparePrice, p.category, p.stock, p.featured, p.sort]
+      );
     }
-    await client.query("INSERT INTO settings (key, value) VALUES ('seeded', 'true') ON CONFLICT (key) DO NOTHING");
+    await client.query("INSERT INTO settings (key, value) VALUES ('seeded', '\"v2\"') ON CONFLICT (key) DO UPDATE SET value = '\"v2\"'");
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK');
