@@ -51,7 +51,7 @@
     app.focus({ preventScroll: true });
     reveal();
   }
-  var RV = '.sec-head, .page-title, .reasons > div, .cat, .card, .banner, .cta-band, .about > *, .form-block, .panel-navy, .card-white, .chan, .line, .summary, .infol';
+  var RV = '.sec-head, .page-title, .cat, .card, .about > *, .form-block, .panel-navy, .card-white, .chan, .line, .summary, .infol';
   var io = null;
   function reveal() {
     var els = C.$$(RV, app);
@@ -61,7 +61,7 @@
   }
   function loading() { app.replaceChildren(h('p', { class: 'wrap loading' }, 'Chargement…')); }
   function failure(e) {
-    view(h('div', { class: 'wrap page' }, h('h1', { class: 'page-title' }, 'Oups'), h('p', { class: 'alert', role: 'alert' }, e.message || 'Erreur.'), h('p', null, h('a', { class: 'btn btn-green', href: '#/boutique' }, 'Retour à la boutique'))), 'Erreur');
+    view(h('div', { class: 'wrap page' }, h('h1', { class: 'page-title' }, 'Oups'), h('p', { class: 'alert', role: 'alert' }, e.message || 'Erreur.'), h('p', null, h('a', { class: 'btn btn-primary', href: '#/boutique' }, 'Retour à la boutique'))), 'Erreur');
   }
   function digits(s) { return String(s || '').replace(/\D/g, ''); }
   function priceEl(p) {
@@ -92,7 +92,7 @@
 
   /* ---------- Vues ---------- */
   function home() {
-    var s = shop.settings, wa = digits(s.whatsapp);
+    var s = shop.settings;
     return Promise.all([C.api('GET', '/api/products?featured=1&limit=8'), C.api('GET', '/api/products?sort=new&limit=8')]).then(function (r) {
       var feat = r[0].length ? r[0] : r[1];
       var hero = h('section', { class: 'hero' },
@@ -102,33 +102,20 @@
           h('h1', null, s.tagline || s.shopName || 'Boutique'),
           h('p', { class: 'lead' }, s.shopName ? 'Bienvenue chez ' + s.shopName + '. Commandez en quelques clics, nous finalisons avec vous sur WhatsApp.' : ''),
           h('div', { class: 'hero-actions' },
-            h('a', { class: 'btn btn-green', href: '#/boutique' }, 'Voir les produits'),
+            h('a', { class: 'btn btn-primary', href: '#/boutique' }, 'Voir les produits'),
             h('a', { class: 'btn btn-ghost', href: '#/suivi' }, 'Suivre ma commande')))));
-      function reason(n, t, p) { return h('div', null, h('span', { class: 'num' }, n), h('h3', null, t), h('p', null, p)); }
-      var reasons = h('section', { class: 'sec' }, h('div', { class: 'wrap' }, h('div', { class: 'reasons' },
-        reason('01', 'Livraison rapide', 'Nous livrons à domicile' + (s.freeDeliveryFrom > 0 ? ', gratuitement dès ' + C.fcfa(s.freeDeliveryFrom) + ' d’achats.' : '.')),
-        reason('02', s.pickupEnabled ? 'Retrait en boutique' : 'Qualité suivie', s.pickupEnabled ? 'Commandez en ligne et venez chercher votre colis' + (s.address ? ' : ' + s.address + '.' : '.') : 'Chaque produit est vérifié avant l’envoi.'),
-        reason('03', 'Commande par WhatsApp', 'Pas de carte bancaire : le vendeur finalise la vente avec vous, simplement.'),
-        reason('04', 'Suivi de commande', 'Suivez l’avancement de votre commande avec son numéro et votre téléphone.'))));
       var best = h('section', { class: 'sec alt' }, h('div', { class: 'wrap' },
         h('div', { class: 'sec-head' }, h('div', null, h('span', { class: 'eyebrow' }, 'Sélection'), h('h2', null, 'Nos produits phares')), h('a', { href: '#/boutique' }, 'Voir tout le catalogue →')),
         feat.length ? h('div', { class: 'grid' }, feat.map(card)) : h('p', { class: 'empty' }, 'Les premiers produits arrivent bientôt.')));
-      var banner = h('section', { class: 'sec' }, h('div', { class: 'wrap' }, h('div', { class: 'banner' },
-        h('span', { class: 'eyebrow' }, 'Collection du moment'), h('h2', null, 'Trouvez ce qui vous correspond'),
-        h('p', null, 'Parcourez toute la boutique, ajoutez vos articles au panier et envoyez votre commande en un message.'),
-        h('div', { class: 'hero-actions' }, h('a', { class: 'btn btn-gold', href: '#/boutique' }, 'Découvrir la boutique'), wa ? h('a', { class: 'btn btn-ghost', href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener' }, 'Écrire sur WhatsApp') : null))));
-      var cats = shop.categories.length ? h('section', { class: 'sec alt' }, h('div', { class: 'wrap' },
+      var cats = shop.categories.length ? h('section', { class: 'sec' }, h('div', { class: 'wrap' },
         h('div', { class: 'sec-head' }, h('div', null, h('span', { class: 'eyebrow' }, 'Catégories'), h('h2', null, 'Nos gammes'))),
         h('div', { class: 'cats' }, shop.categories.map(function (c) {
           return h('a', { class: 'cat', href: '#/boutique?cat=' + encodeURIComponent(c.category) }, h('strong', null, c.category), h('span', null, c.n + (c.n > 1 ? ' articles' : ' article') + ' · Découvrir'));
         })))) : null;
-      var about = s.aboutText ? h('section', { class: 'sec' }, h('div', { class: 'wrap about' },
+      var about = s.aboutText ? h('section', { class: 'sec alt' }, h('div', { class: 'wrap about' },
         h('div', null, h('span', { class: 'eyebrow' }, 'À propos'), h('h2', null, 'Notre histoire'), s.aboutText.split(/\n{2,}/).map(function (t) { return h('p', null, t); })),
         h('div', { class: 'about-fig' }, C.HEX32.test(s.aboutImage || '') ? h('img', { src: C.blob(s.aboutImage), alt: '', loading: 'lazy' }) : C.ph(s.shopName || 'M')))) : null;
-      var band = h('section', { class: 'sec', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'cta-band panel-navy' },
-        h('div', null, h('span', { class: 'eyebrow' }, 'Une question ?'), h('h2', null, 'Parlons de votre commande'), h('p', null, 'Notre équipe vous répond rapidement' + (s.hours ? ' · ' + s.hours : '') + '.')),
-        h('a', { class: 'btn btn-gold', href: '#/contact' }, 'Nous contacter'))));
-      view(h('div', null, hero, reasons, best, banner, cats, about, band), '');
+      view(h('div', null, hero, best, cats, about), '');
     });
   }
 
@@ -146,14 +133,13 @@
         var on = cat === value;
         return h('a', { class: 'chip' + (on ? ' on' : ''), href: '#/boutique' + (value ? '?cat=' + encodeURIComponent(value) : ''), 'aria-current': on ? 'true' : null }, label);
       }
-      var search = h('input', { type: 'search', id: 'q', value: term, placeholder: 'Rechercher un produit', autocomplete: 'off' });
+      var search = h('input', { type: 'search', id: 'q', value: term, placeholder: 'Rechercher un produit…', autocomplete: 'off', onsearch: function () { go({ q: this.value.trim() }); } });
       var sel = h('select', { id: 'sort', onchange: function () { go({ sort: this.value }); } },
         [['new', 'Nouveautés'], ['price_asc', 'Prix croissant'], ['price_desc', 'Prix décroissant']].map(function (o) { return h('option', { value: o[0], selected: sort === o[0] }, o[1]); }));
       sel.value = sort;
       var form = h('form', { class: 'tools', role: 'search', onsubmit: function (e) { e.preventDefault(); go({ q: search.value.trim() }); } },
         h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'q' }, 'Recherche'), search),
-        h('div', { class: 'field', style: 'flex:0 1 200px' }, h('label', { class: 'lbl', for: 'sort' }, 'Trier par'), sel),
-        h('button', { class: 'btn btn-green', type: 'submit' }, 'Chercher'));
+        h('div', { class: 'field', style: 'flex:0 1 200px' }, h('label', { class: 'lbl', for: 'sort' }, 'Trier par'), sel));
       view(h('div', { class: 'wrap page' },
         h('h1', { class: 'page-title' }, cat || 'Toute la boutique'),
         h('nav', { class: 'chips', 'aria-label': 'Catégories' }, chip('Tout', ''), shop.categories.map(function (c) { return chip(c.category, c.category); })),
@@ -167,10 +153,10 @@
     return C.api('GET', '/api/products/' + encodeURIComponent(id)).then(function (p) {
       return C.api('GET', '/api/products?limit=5&cat=' + encodeURIComponent(p.category)).then(function (rel) {
         rel = rel.filter(function (x) { return x.id !== p.id; }).slice(0, 4);
-        var cur = 0, main = h('div', { class: 'media' }, C.productImg(p, 0));
+        var main = h('div', { class: 'media' }, C.productImg(p, 0));
         var thumbs = h('div', { class: 'thumbs' });
         function showImg(i) {
-          cur = i; main.replaceChildren(C.productImg(p, i, p.name + ' — photo ' + (i + 1)));
+          main.replaceChildren(C.productImg(p, i, p.name + ' — photo ' + (i + 1)));
           C.$$('button', thumbs).forEach(function (b, j) { b.setAttribute('aria-current', j === i ? 'true' : 'false'); });
         }
         if (p.images && p.images.length > 1) p.images.forEach(function (_, i) {
@@ -179,7 +165,7 @@
         var max = p.maxQty || 1, qty = qtyBox(1, max, function () {});
         var msg = h('p', { class: 'small muted', role: 'status' });
         var add = h('button', {
-          class: 'btn btn-orange', type: 'button', disabled: p.soldOut, onclick: function () {
+          class: 'btn btn-gold', type: 'button', disabled: p.soldOut, onclick: function () {
             addToCart(p.id, qty.get(), max); C.toast('Ajouté au panier');
             msg.replaceChildren(h('a', { href: '#/panier' }, 'Voir le panier'), ' ou ', h('a', { href: '#/boutique' }, 'continuer mes achats'));
           }
@@ -212,7 +198,7 @@
         var ok = lines.filter(function (l) { return !l.gone; });
         var sub = ok.reduce(function (n, l) { return n + l.p.price * l.qty; }, 0);
         if (!lines.length) {
-          body = h('div', { class: 'empty' }, h('p', null, 'Votre panier est vide.'), h('p', { style: 'margin-top:16px' }, h('a', { class: 'btn btn-green', href: '#/boutique' }, 'Découvrir la boutique')));
+          body = h('div', { class: 'empty' }, h('p', null, 'Votre panier est vide.'), h('p', { style: 'margin-top:16px' }, h('a', { class: 'btn btn-primary', href: '#/boutique' }, 'Découvrir la boutique')));
         } else {
           var fd = shop.settings.freeDeliveryFrom;
           body = h('div', { class: 'cartgrid' },
@@ -231,7 +217,7 @@
             h('aside', { class: 'summary' }, h('h2', null, 'Récapitulatif'),
               h('div', { class: 'row' }, h('span', null, 'Sous-total'), h('span', null, C.fcfa(sub))),
               h('p', { class: 'hint' }, fd > 0 && sub < fd ? 'Plus que ' + C.fcfa(fd - sub) + ' pour la livraison offerte. ' : '', 'Les frais de livraison sont calculés à l’étape suivante.'),
-              h('p', { style: 'margin-top:16px' }, ok.length ? h('a', { class: 'btn btn-orange btn-block', href: '#/commande' }, 'Commander') : h('span', { class: 'btn btn-orange btn-block', 'aria-disabled': 'true', style: 'opacity:.45' }, 'Commander'))));
+              h('p', { style: 'margin-top:16px' }, ok.length ? h('a', { class: 'btn btn-gold btn-block', href: '#/commande' }, 'Commander') : h('span', { class: 'btn btn-gold btn-block', 'aria-disabled': 'true', style: 'opacity:.45' }, 'Commander'))));
         }
         var y = window.scrollY;
         view(h('div', { class: 'wrap page' }, h('h1', { class: 'page-title' }, 'Mon panier'), body), 'Panier');
@@ -246,13 +232,12 @@
       lines = lines.filter(function (l) { return !l.gone; });
       if (!lines.length) { location.hash = '#/panier'; return; }
       var s = shop.settings, sub = lines.reduce(function (n, l) { return n + l.p.price * l.qty; }, 0);
-      var delivery = 'livraison', payment = 'cash';
+      var delivery = 'livraison';
       var err = h('p', { class: 'alert', role: 'alert', hidden: true });
       var feeEl = h('span'), totEl = h('span'), addrBox = h('div', { class: 'fgrid' });
       var f = {
         name: h('input', { type: 'text', id: 'f-name', required: true, autocomplete: 'name' }),
         phone: h('input', { type: 'tel', id: 'f-phone', required: true, autocomplete: 'tel', inputmode: 'tel', placeholder: '07 00 00 00 00' }),
-        email: h('input', { type: 'email', id: 'f-email', autocomplete: 'email' }),
         city: h('input', { type: 'text', id: 'f-city', autocomplete: 'address-level2', placeholder: 'Ex. Abidjan, Cocody' }),
         address: h('input', { type: 'text', id: 'f-addr', autocomplete: 'street-address', placeholder: 'Quartier, rue, repère' }),
         note: h('textarea', { id: 'f-note', placeholder: 'Précision pour la livraison, taille, couleur…' })
@@ -270,7 +255,7 @@
       var delOpts = h('div', null,
         choice('delivery', 'livraison', 'Livraison à domicile', (s.freeDeliveryFrom > 0 ? 'Offerte dès ' + C.fcfa(s.freeDeliveryFrom) + ', sinon ' : '') + C.fcfa(s.deliveryFee || 0), true, function (v) { delivery = v; drawAddr(); totals(); }),
         s.pickupEnabled ? choice('delivery', 'retrait', 'Retrait en boutique', 'Gratuit' + (s.address ? ' · ' + s.address : ''), false, function (v) { delivery = v; drawAddr(); totals(); }) : null);
-      var btn = h('button', { class: 'btn btn-orange btn-block', type: 'submit' }, 'Envoyer ma commande');
+      var btn = h('button', { class: 'btn btn-gold btn-block', type: 'submit' }, 'Envoyer ma commande');
       var form = h('form', {
         novalidate: true, onsubmit: function (e) {
           e.preventDefault();
@@ -283,8 +268,8 @@
           btn.disabled = true; btn.textContent = 'Envoi en cours…';
           C.api('POST', '/api/orders', {
             items: lines.map(function (l) { return { id: l.id, qty: l.qty }; }),
-            customer: { name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), address: delivery === 'livraison' ? f.address.value.trim() : '', city: delivery === 'livraison' ? f.city.value.trim() : '', note: f.note.value.trim() },
-            delivery: delivery, payment: payment
+            customer: { name: f.name.value.trim(), phone: f.phone.value.trim(), email: '', address: delivery === 'livraison' ? f.address.value.trim() : '', city: delivery === 'livraison' ? f.city.value.trim() : '', note: f.note.value.trim() },
+            delivery: delivery, payment: 'cash'
           }).then(function (o) {
             o.customer = { name: f.name.value.trim(), phone: f.phone.value.trim(), address: delivery === 'livraison' ? f.address.value.trim() : '', city: delivery === 'livraison' ? f.city.value.trim() : '', note: f.note.value.trim() };
             try { sessionStorage.setItem('lastOrder', JSON.stringify(o)); } catch (x) { /* ignoré */ }
@@ -299,7 +284,7 @@
       },
         err,
         h('section', { class: 'form-block' }, h('h2', null, 'Vos coordonnées'),
-          h('div', { class: 'fgrid' }, field('Nom complet *', f.name), field('Téléphone *', f.phone, null, 'Utilisé pour vous joindre et suivre la commande.'), field('E-mail (facultatif)', f.email, 'full'))),
+          h('div', { class: 'fgrid' }, field('Nom complet *', f.name), field('Téléphone *', f.phone, null, 'Utilisé pour vous joindre et suivre la commande.'))),
         h('section', { class: 'form-block' }, h('h2', null, 'Livraison'), delOpts, addrBox, h('div', { class: 'field', style: 'margin-top:12px' }, h('label', { class: 'lbl', for: 'f-note' }, 'Remarque (facultatif)'), f.note)),
         h('section', { class: 'form-block' }, h('h2', null, 'Et ensuite ?'), h('p', null, 'Aucun paiement en ligne. Après validation, vous envoyez votre commande au vendeur sur WhatsApp : il confirme la disponibilité, le mode de paiement et la livraison avec vous pour finaliser la vente.')));
       drawAddr(); totals();
@@ -334,7 +319,7 @@
     view(h('div', { class: 'wrap page done' },
       h('h1', { class: 'page-title' }, 'Dernière étape : envoyez votre commande'),
       h('p', null, 'Votre commande est enregistrée sous le numéro :'), h('div', { class: 'code' }, code),
-      wa ? h('p', null, h('a', { class: 'btn btn-green', href: link, target: '_blank', rel: 'noopener' }, 'Envoyer ma commande sur WhatsApp'))
+      wa ? h('p', null, h('a', { class: 'btn btn-primary', href: link, target: '_blank', rel: 'noopener' }, 'Envoyer ma commande sur WhatsApp'))
         : h('p', { class: 'note' }, 'Le vendeur vous contactera par téléphone pour finaliser la vente.'),
       h('p', { class: 'muted', style: 'margin:12px 0 20px' }, 'Le message est déjà rédigé : il ne reste qu’à l’envoyer. Le vendeur confirme avec vous le paiement et la livraison pour terminer la vente.'),
       o ? h('div', { class: 'form-block' }, h('h2', null, 'Récapitulatif'),
@@ -367,7 +352,7 @@
     },
       h('div', { class: 'field' }, h('label', { class: 'lbl', for: 't-code' }, 'Numéro de commande'), code),
       h('div', { class: 'field', style: 'margin-top:14px' }, h('label', { class: 'lbl', for: 't-phone' }, 'Téléphone'), phone),
-      h('p', { style: 'margin-top:16px' }, h('button', { class: 'btn btn-green', type: 'submit' }, 'Suivre')));
+      h('p', { style: 'margin-top:16px' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Suivre')));
     view(h('div', { class: 'wrap page' }, h('h1', { class: 'page-title' }, 'Suivi de commande'), form, out), 'Suivi de commande');
     return Promise.resolve();
   }
@@ -447,7 +432,7 @@
   function route() {
     var r = parse(), my = ++token;
     C.$$('[data-nav]').forEach(function (a) {
-      var on = a.getAttribute('data-nav') === (r.name === 'produit' ? 'boutique' : r.name === 'infos' ? 'contact' : r.name);
+      var on = a.getAttribute('data-nav') === (r.name === 'produit' ? 'boutique' : r.name);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     loading();
@@ -459,8 +444,8 @@
     else if (r.name === 'commande') p = checkout();
     else if (r.name === 'merci' && /^CMD-\d+$/.test(r.arg)) p = Promise.resolve(thanks(r.arg));
     else if (r.name === 'suivi') p = tracking(r.q);
-    else if (r.name === 'contact' || r.name === 'infos') p = contact();
-    else p = Promise.resolve(view(h('div', { class: 'wrap page' }, h('h1', { class: 'page-title' }, 'Page introuvable'), h('p', null, h('a', { class: 'btn btn-green', href: '#/boutique' }, 'Aller à la boutique'))), 'Introuvable'));
+    else if (r.name === 'contact') p = contact();
+    else p = Promise.resolve(view(h('div', { class: 'wrap page' }, h('h1', { class: 'page-title' }, 'Page introuvable'), h('p', null, h('a', { class: 'btn btn-primary', href: '#/boutique' }, 'Aller à la boutique'))), 'Introuvable'));
     p.catch(function (e) { if (my === token) failure(e); });
   }
 

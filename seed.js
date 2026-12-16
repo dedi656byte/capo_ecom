@@ -14,7 +14,15 @@ const RAW = [
   ['p09', 'Beauté', 'Huile de coco vierge 200 ml', 'Huile pressée à froid. Soin du corps et des cheveux, ou cuisine.', 3500, null, 25, false],
   ['p10', 'Maison', 'Nappe en tissu wax', 'Nappe 150 × 250 cm en wax, résistante et lavable en machine.', 14000, null, 6, false],
   ['p11', 'Maison', 'Bougie parfumée à la vanille', 'Bougie de 180 g en cire végétale, environ 35 heures de combustion.', 4500, null, 20, false],
-  ['p12', 'Maison', 'Masque décoratif en bois sculpté', 'Pièce sculptée à la main, hauteur 40 cm. Chaque pièce est unique.', 22000, null, 0, false]
+  ['p12', 'Maison', 'Masque décoratif en bois sculpté', 'Pièce sculptée à la main, hauteur 40 cm. Chaque pièce est unique.', 22000, null, 0, false],
+  ['p13', 'Mode', 'Robe chemise en kita', 'Robe midi fluide à col chemise, empiècements en pagne kita tissé à la main et ceinture amovible.\n\nTailles S à XL, précisez votre taille lors de la commande.', 28000, 32000, 5, true],
+  ['p14', 'Mode', 'Chemise homme en lin et wax', 'Chemise coupe droite en lin léger, poche poitrine et parementure intérieure en coton wax.', 22000, null, 8, false],
+  ['p15', 'Accessoires', 'Pochette en bogolan', 'Pochette zippée en coton bogolan teint naturellement, doublure intérieure et dragonne en cuir.', 9500, null, 11, false],
+  ['p16', 'Accessoires', 'Chapeau tressé bord large', 'Chapeau de soleil tressé à la main en fibres végétales, ruban en tissu wax amovible.', 11000, 13500, 6, true],
+  ['p17', 'Beauté', 'Gommage corps au café et karité', 'Pot de 200 g à base de café torréfié de Côte d’Ivoire, sucre de canne et beurre de karité brut.', 5500, null, 18, false],
+  ['p18', 'Beauté', 'Baume à lèvres mangue & cacao', 'Stick nourrissant 15 g au beurre de cacao pur et beurre de mangue, sans parfum synthétique.', 2000, null, 35, false],
+  ['p19', 'Maison', 'Housse de coussin en pagne tissé', 'Housse 45 × 45 cm en coton épais tissé artisanalement, fermeture invisible au dos (garniture non incluse).', 8500, null, 14, false],
+  ['p20', 'Maison', 'Plateau rond en bois d’iroko', 'Plateau de service Ø 34 cm tourné à la main dans du bois d’iroko, finition à l’huile alimentaire.', 19000, 23000, 3, true]
 ];
 
 module.exports = RAW.map((r, i) => ({

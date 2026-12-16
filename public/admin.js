@@ -15,7 +15,7 @@
   function loginView(msg) {
     var pw = h('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true });
     var err = h('p', { class: 'alert', role: 'alert', hidden: !msg }, msg || '');
-    var btn = h('button', { class: 'btn btn-green', type: 'submit' }, 'Se connecter');
+    var btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Se connecter');
     root.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'login' },
       h('h1', null, 'Espace administrateur'), h('p', { class: 'muted' }, 'Entrez le mot de passe de la boutique.'),
       h('form', {
@@ -63,7 +63,7 @@
             s.lowStock.length ? h('ul', { class: 'plist' }, s.lowStock.map(function (p) { return h('li', null, h('a', { href: '#/produits/' + p.id }, p.name), h('span', { class: p.stock ? 'pill warn' : 'pill no' }, p.stock ? p.stock + ' restant' + (p.stock > 1 ? 's' : '') : 'Épuisé')); })) : h('p', { class: 'muted' }, 'Aucun produit en rupture ou presque. 👍')),
           h('section', { class: 'panel' }, h('h2', null, 'Actions rapides'),
             h('div', { class: 'form-actions', style: 'margin-top:0' },
-              h('a', { class: 'btn btn-orange', href: '#/produits/nouveau' }, 'Ajouter un produit'),
+              h('a', { class: 'btn btn-gold', href: '#/produits/nouveau' }, 'Ajouter un produit'),
               h('a', { class: 'btn btn-ghost', href: '#/commandes' }, 'Voir les commandes'))))));
     });
   }
@@ -95,7 +95,7 @@
         var box = C.$('#plist'); if (!box) return;
         box.replaceChildren.apply(box, list.length ? list.map(row) : [h('p', { class: 'muted' }, 'Aucun produit pour l’instant. Ajoutez le premier !')]);
       }
-      shell('produits', h('div', null, h('div', { class: 'sec-head' }, h('h1', { style: 'margin:0' }, 'Produits (' + list.length + ')'), h('a', { class: 'btn btn-orange', href: '#/produits/nouveau' }, '+ Nouveau produit')),
+      shell('produits', h('div', null, h('div', { class: 'sec-head' }, h('h1', { style: 'margin:0' }, 'Produits (' + list.length + ')'), h('a', { class: 'btn btn-gold', href: '#/produits/nouveau' }, '+ Nouveau produit')),
         h('div', { class: 'panel', id: 'plist' })));
       render();
     });
@@ -143,7 +143,7 @@
           return pr.then(function () { return C.upload(f, 1200).then(function (iid) { images.push(iid); drawImgs(); }); });
         }, Promise.resolve()).catch(function (e) { C.toast(e.message, true); });
       });
-      var btn = h('button', { class: 'btn btn-green', type: 'submit' }, isNew ? 'Créer le produit' : 'Enregistrer');
+      var btn = h('button', { class: 'btn btn-primary', type: 'submit' }, isNew ? 'Créer le produit' : 'Enregistrer');
       function field(label, el, hint, cls) { return h('div', { class: 'field ' + (cls || '') }, h('label', { class: 'lbl', for: el.id }, label), el, hint ? h('p', { class: 'hint' }, hint) : null); }
       var form = h('form', {
         onsubmit: function (e) {
@@ -203,7 +203,7 @@
           h('div', { class: 'odetail' },
             h('div', null, h('h3', null, 'Client'), h('p', null, o.name), h('p', null, h('a', { href: 'tel:' + wa }, o.phone)), o.email ? h('p', null, o.email) : null,
               h('p', null, o.delivery === 'retrait' ? 'Retrait en boutique' : [o.address, o.city].filter(Boolean).join(', ')), o.note ? h('p', { class: 'muted' }, 'Remarque : ' + o.note) : null,
-              wa ? h('p', null, h('a', { class: 'btn btn-green btn-sm', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Bonjour ' + o.name + ', c’est ' + 'la boutique à propos de votre commande ' + o.code + ' (' + C.fcfa(o.total) + ').'), target: '_blank', rel: 'noopener' }, 'Répondre au client sur WhatsApp')) : null),
+              wa ? h('p', null, h('a', { class: 'btn btn-primary btn-sm', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Bonjour ' + o.name + ', c’est ' + 'la boutique à propos de votre commande ' + o.code + ' (' + C.fcfa(o.total) + ').'), target: '_blank', rel: 'noopener' }, 'Répondre au client sur WhatsApp')) : null),
             h('div', null, h('h3', null, 'Articles'), h('ul', { class: 'sumlist' }, (o.items || []).map(function (i) { return h('li', null, h('span', null, i.qty + ' × ' + i.name), h('span', null, C.fcfa(i.price * i.qty))); })),
               h('div', { class: 'row' }, h('span', null, 'Livraison'), h('span', null, C.fcfa(o.deliveryFee))), h('div', { class: 'row total' }, h('span', null, 'Total'), h('span', null, C.fcfa(o.total)))),
             h('div', null, h('h3', null, 'Traitement'), 
@@ -246,7 +246,7 @@
         draw(); return box;
       }
       var pickup = h('input', { type: 'checkbox', id: 's-pickup', checked: s.pickupEnabled });
-      var btn = h('button', { class: 'btn btn-green', type: 'submit' }, 'Enregistrer les réglages');
+      var btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Enregistrer les réglages');
       var form = h('form', {
         onsubmit: function (e) {
           e.preventDefault(); err.hidden = true; btn.disabled = true;
