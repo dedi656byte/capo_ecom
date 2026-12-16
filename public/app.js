@@ -139,7 +139,7 @@
       sel.value = sort;
       var form = h('form', { class: 'tools', role: 'search', onsubmit: function (e) { e.preventDefault(); go({ q: search.value.trim() }); } },
         h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'q' }, 'Recherche'), search),
-        h('div', { class: 'field', style: 'flex:0 1 200px' }, h('label', { class: 'lbl', for: 'sort' }, 'Trier par'), sel));
+        h('div', { class: 'field tools-sort' }, h('label', { class: 'lbl', for: 'sort' }, 'Trier par'), sel));
       view(h('div', { class: 'wrap page' },
         h('h1', { class: 'page-title' }, cat || 'Toute la boutique'),
         h('nav', { class: 'chips', 'aria-label': 'Catégories' }, chip('Tout', ''), shop.categories.map(function (c) { return chip(c.category, c.category); })),

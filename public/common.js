@@ -55,7 +55,7 @@
   };
 
   /* Image de remplacement : motif et couleur selon le nom du produit, initiale au centre. */
-  var PALETTE = [['#0F2747', '#C99223'], ['#16345C', '#0A1D38'], ['#2B4C7E', '#D4A22F'], ['#845B0B', '#D49E2A'], ['#1D3C68', '#102442'], ['#4A3514', '#C99223']];
+  var PALETTE = [['#3D5470', '#C9B07A'], ['#526A88', '#2F435C'], ['#677E9B', '#B89D65'], ['#7A6332', '#C9B07A'], ['#3D5470', '#5C6778'], ['#4A5D75', '#C9B07A']];
   C.ph = function (name, category) {
     var s = String(name || '?'), sum = 0, i;
     for (i = 0; i < s.length; i++) sum = (sum * 31 + s.charCodeAt(i)) >>> 0;
