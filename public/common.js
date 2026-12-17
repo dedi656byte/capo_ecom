@@ -36,6 +36,18 @@
     try { return new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Abidjan' }); }
     catch (e) { return String(iso); }
   };
+  C.day = function (iso) {
+    try { return new Date(iso).toLocaleDateString('fr-FR', { dateStyle: 'medium', timeZone: 'Africa/Abidjan' }); }
+    catch (e) { return String(iso); }
+  };
+  C.addMonths = function (d, months) {
+    var out = new Date(d), day = out.getDate();
+    out.setDate(1);
+    out.setMonth(out.getMonth() + months);
+    var last = new Date(out.getFullYear(), out.getMonth() + 1, 0).getDate();
+    out.setDate(Math.min(day, last));
+    return out;
+  };
 
   C.api = function (method, url, body, raw) {
     var opts = { method: method, credentials: 'same-origin', headers: {} };

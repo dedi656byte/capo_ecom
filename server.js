@@ -74,7 +74,21 @@ CREATE TABLE IF NOT EXISTS orders (
   created timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created DESC);
-CREATE INDEX IF NOT EXISTS products_active_idx ON products (active, sort);`;
+CREATE INDEX IF NOT EXISTS products_active_idx ON products (active, sort);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS installment boolean NOT NULL DEFAULT false;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS duration_months integer;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS min_deposit integer NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS amount_paid integer NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS due_at timestamptz;
+CREATE TABLE IF NOT EXISTS order_payments (
+  id serial PRIMARY KEY,
+  order_id integer NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  amount integer NOT NULL CHECK (amount > 0),
+  method text NOT NULL DEFAULT '',
+  note text NOT NULL DEFAULT '',
+  created timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS order_payments_order_idx ON order_payments (order_id, created ASC);`;
 
 const DEFAULT_SETTINGS = {
   shopName: 'Maison Adjoua',
@@ -87,6 +101,8 @@ const DEFAULT_SETTINGS = {
   deliveryFee: 2000,
   freeDeliveryFrom: 50000,
   pickupEnabled: true,
+  installmentEnabled: true,
+  installmentMinPercent: 30,
   announcement: 'Livraison offerte dès 50 000 FCFA à Abidjan | Commande simple et rapide sur WhatsApp | Produits sélectionnés avec soin',
   aboutText: 'Nous réunissons des artisans de Côte d’Ivoire autour de pièces faites main : tissus wax, maroquinerie, soins au karité et objets pour la maison. Chaque produit est choisi pour sa qualité et son histoire.',
   heroImage: '',
@@ -96,7 +112,7 @@ const STR_FIELDS = {
   shopName: 60, tagline: 140, phone: 30, email: 120, address: 160, hours: 120,
   announcement: 500, aboutText: 800
 };
-const INT_FIELDS = { deliveryFee: [0, 1000000], freeDeliveryFrom: [0, 100000000] };
+const INT_FIELDS = { deliveryFee: [0, 1000000], freeDeliveryFrom: [0, 100000000], installmentMinPercent: [5, 90] };
 
 async function getSettings() {
   const r = await pool.query("SELECT value FROM settings WHERE key = 'shop'");
@@ -242,14 +258,27 @@ function sniffImage(buf) {
   return null;
 }
 
+function addMonths(d, months) {
+  const out = new Date(d);
+  const day = out.getDate();
+  out.setDate(1);
+  out.setMonth(out.getMonth() + months);
+  const last = new Date(out.getFullYear(), out.getMonth() + 1, 0).getDate();
+  out.setDate(Math.min(day, last));
+  return out;
+}
+
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-function orderOut(r) {
+function orderOut(r, payments) {
   return {
     id: r.id, code: r.code, name: r.customer_name, phone: r.phone, email: r.email,
     address: r.address, city: r.city, note: r.note, delivery: r.delivery, payment: r.payment,
     paid: r.paid, subtotal: r.subtotal, deliveryFee: r.delivery_fee, total: r.total,
-    status: r.status, items: r.items, created: r.created
+    status: r.status, items: r.items, created: r.created,
+    installment: !!r.installment, durationMonths: r.duration_months || null,
+    minDeposit: r.min_deposit || 0, amountPaid: r.amount_paid || 0,
+    dueAt: r.due_at || null, payments: payments || []
   };
 }
 
@@ -357,6 +386,12 @@ app.post('/api/orders', express.json({ limit: '32kb' }), wrap(async (req, res) =
   const delivery = b.delivery === 'retrait' ? 'retrait' : 'livraison';
   if (delivery === 'retrait' && !s.pickupEnabled) bad('Le retrait en boutique n’est pas proposé.');
   const payment = b.payment === 'mobile' ? 'mobile' : 'cash';
+  const installment = b.installment === true;
+  let durationMonths = null;
+  if (installment) {
+    if (!s.installmentEnabled) bad('Le paiement petit à petit n’est pas activé.');
+    durationMonths = intIn(b.durationMonths, 1, 6, 'Durée de versement');
+  }
   let address = '', city = '';
   if (delivery === 'livraison') {
     address = str(c.address, 200, 'Adresse', true);
@@ -382,10 +417,12 @@ app.post('/api/orders', express.json({ limit: '32kb' }), wrap(async (req, res) =
     }
     const fee = deliveryFor(s, subtotal, delivery);
     const total = subtotal + fee;
+    const minDeposit = installment ? Math.ceil(total * (s.installmentMinPercent || 30) / 100) : 0;
+    const dueAt = installment ? addMonths(new Date(), durationMonths) : null;
     const ins = await client.query(
-      'INSERT INTO orders (customer_name, phone, email, address, city, note, delivery, payment, subtotal, delivery_fee, total, items) ' +
-      'VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id',
-      [name, phone, email, address, city, note, delivery, payment, subtotal, fee, total, JSON.stringify(lines)]
+      'INSERT INTO orders (customer_name, phone, email, address, city, note, delivery, payment, subtotal, delivery_fee, total, items, installment, duration_months, min_deposit, amount_paid, due_at) ' +
+      'VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,0,$16) RETURNING id',
+      [name, phone, email, address, city, note, delivery, payment, subtotal, fee, total, JSON.stringify(lines), installment, durationMonths, minDeposit, dueAt]
     );
     const code = 'CMD-' + (1000 + ins.rows[0].id);
     await client.query('UPDATE orders SET code = $1 WHERE id = $2', [code, ins.rows[0].id]);
@@ -393,8 +430,61 @@ app.post('/api/orders', express.json({ limit: '32kb' }), wrap(async (req, res) =
     await client.query('COMMIT');
     res.status(201).json({
       code, status: 'nouvelle', delivery, payment, subtotal, deliveryFee: fee, total, items: lines,
-      name, phone
+      name, phone, installment, durationMonths, minDeposit, amountPaid: 0, dueAt
     });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}));
+
+admin.post('/orders/:id/payments', express.json({ limit: '2kb' }), wrap(async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) bad('Commande invalide.');
+  const b = req.body || {};
+  const method = str(b.method, 40, 'Moyen');
+  const note = str(b.note, 160, 'Note');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const cur = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
+    if (!cur.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Commande introuvable.' }); }
+    const o = cur.rows[0];
+    if (!o.installment) bad('Cette commande n’est pas en paiement échelonné.');
+    if (o.status === 'annulee') bad('Impossible d’ajouter un versement sur une commande annulée.');
+    const remaining = o.total - o.amount_paid;
+    if (remaining <= 0) bad('Cette commande est déjà entièrement soldée.');
+    const amount = intIn(b.amount, 1, remaining, 'Montant du versement');
+    await client.query('INSERT INTO order_payments (order_id, amount, method, note) VALUES ($1,$2,$3,$4)', [id, amount, method, note]);
+    const updated = await recalcOrderPayments(client, id, o.total);
+    await client.query('COMMIT');
+    res.status(201).json(updated);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}));
+
+admin.delete('/orders/:id/payments/:pid', wrap(async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const pid = parseInt(req.params.pid, 10);
+  if (!Number.isInteger(id) || !Number.isInteger(pid)) bad('Identifiant invalide.');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const cur = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
+    if (!cur.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Commande introuvable.' }); }
+    const o = cur.rows[0];
+    if (o.status === 'annulee') bad('Impossible de modifier une commande annulée.');
+    const del = await client.query('DELETE FROM order_payments WHERE id = $1 AND order_id = $2', [pid, id]);
+    if (!del.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Versement introuvable.' }); }
+    const updated = await recalcOrderPayments(client, id, o.total);
+    await client.query('COMMIT');
+    res.json(updated);
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     throw e;
@@ -411,10 +501,15 @@ app.get('/api/orders/lookup', wrap(async (req, res) => {
   const r = await pool.query('SELECT * FROM orders WHERE code = $1', [code]);
   const o = r.rows[0];
   if (!o || digitsOf(o.phone).slice(-8) !== phone) return res.status(404).json({ error: 'Aucune commande ne correspond à ces informations.' });
+  const pays = o.installment
+    ? (await pool.query('SELECT id, amount, method, note, created FROM order_payments WHERE order_id = $1 ORDER BY created ASC, id ASC', [o.id])).rows
+    : [];
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     code: o.code, status: o.status, paid: o.paid, payment: o.payment, delivery: o.delivery,
-    subtotal: o.subtotal, deliveryFee: o.delivery_fee, total: o.total, items: o.items, created: o.created
+    subtotal: o.subtotal, deliveryFee: o.delivery_fee, total: o.total, items: o.items, created: o.created,
+    installment: !!o.installment, durationMonths: o.duration_months || null,
+    minDeposit: o.min_deposit || 0, amountPaid: o.amount_paid || 0, dueAt: o.due_at || null, payments: pays
   });
 }));
 
@@ -436,8 +531,8 @@ admin.get('/stats', wrap(async (req, res) => {
   const o = await pool.query(
     "SELECT count(*)::int AS total, " +
     "count(*) FILTER (WHERE status = 'nouvelle')::int AS nouvelles, " +
-    "COALESCE(sum(total) FILTER (WHERE status <> 'annulee'), 0)::bigint AS revenue, " +
-    "COALESCE(sum(total) FILTER (WHERE status <> 'annulee' AND created > now() - interval '30 days'), 0)::bigint AS revenue30 FROM orders"
+    "COALESCE(sum(CASE WHEN installment THEN amount_paid ELSE total END) FILTER (WHERE status <> 'annulee'), 0)::bigint AS revenue, " +
+    "COALESCE(sum(CASE WHEN installment THEN amount_paid ELSE total END) FILTER (WHERE status <> 'annulee' AND created > now() - interval '30 days'), 0)::bigint AS revenue30 FROM orders"
   );
   const p = await pool.query('SELECT count(*) FILTER (WHERE active)::int AS actifs, count(*)::int AS total FROM products');
   const low = await pool.query('SELECT id, name, stock FROM products WHERE active AND track_stock AND stock <= 3 ORDER BY stock, name LIMIT 10');
@@ -477,9 +572,27 @@ admin.delete('/products/:id', wrap(async (req, res) => {
   res.status(204).end();
 }));
 
+async function recalcOrderPayments(client, orderId, total) {
+  const s = await client.query('SELECT COALESCE(sum(amount), 0)::int AS paid_sum FROM order_payments WHERE order_id = $1', [orderId]);
+  const amountPaid = s.rows[0].paid_sum;
+  const paid = amountPaid >= total;
+  const u = await client.query('UPDATE orders SET amount_paid = $1, paid = $2 WHERE id = $3 RETURNING *', [amountPaid, paid, orderId]);
+  const p = await client.query('SELECT id, amount, method, note, created FROM order_payments WHERE order_id = $1 ORDER BY created ASC, id ASC', [orderId]);
+  return orderOut(u.rows[0], p.rows);
+}
+
 admin.get('/orders', wrap(async (req, res) => {
   const r = await pool.query('SELECT * FROM orders ORDER BY created DESC LIMIT 500');
-  res.json(r.rows.map(orderOut));
+  const ids = r.rows.filter((o) => o.installment).map((o) => o.id);
+  const byOrder = new Map();
+  if (ids.length) {
+    const p = await pool.query('SELECT id, order_id, amount, method, note, created FROM order_payments WHERE order_id = ANY($1) ORDER BY created ASC, id ASC', [ids]);
+    for (const row of p.rows) {
+      if (!byOrder.has(row.order_id)) byOrder.set(row.order_id, []);
+      byOrder.get(row.order_id).push({ id: row.id, amount: row.amount, method: row.method, note: row.note, created: row.created });
+    }
+  }
+  res.json(r.rows.map((o) => orderOut(o, byOrder.get(o.id))));
 }));
 
 admin.patch('/orders/:id', express.json({ limit: '2kb' }), wrap(async (req, res) => {
@@ -496,15 +609,75 @@ admin.patch('/orders/:id', express.json({ limit: '2kb' }), wrap(async (req, res)
     if (b.status !== undefined) {
       if (!STATUSES.includes(b.status)) bad('Statut invalide.');
       if (o.status === 'annulee' && b.status !== 'annulee') bad('Une commande annulée ne peut pas être rouverte.');
+      if (o.installment && (b.status === 'expediee' || b.status === 'livree') && o.amount_paid < o.total) {
+        bad('Cette commande échelonnée doit être entièrement soldée avant expédition ou remise.', 409);
+      }
       if (b.status === 'annulee' && o.status !== 'annulee') {
         for (const l of o.items) await client.query('UPDATE products SET stock = stock + $1 WHERE id = $2 AND track_stock', [l.qty, l.id]);
       }
       status = b.status;
     }
-    if (b.paid !== undefined) paid = b.paid === true;
+    if (b.paid !== undefined) {
+      if (o.installment) bad('Utilisez les versements pour solder une commande échelonnée.');
+      paid = b.paid === true;
+    }
     const r = await client.query('UPDATE orders SET status = $1, paid = $2 WHERE id = $3 RETURNING *', [status, paid, id]);
+    const p = o.installment ? (await client.query('SELECT id, amount, method, note, created FROM order_payments WHERE order_id = $1 ORDER BY created ASC, id ASC', [id])).rows : [];
     await client.query('COMMIT');
-    res.json(orderOut(r.rows[0]));
+    res.json(orderOut(r.rows[0], p));
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}));
+
+admin.post('/orders/:id/payments', express.json({ limit: '2kb' }), wrap(async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) bad('Commande invalide.');
+  const b = req.body || {};
+  const method = str(b.method, 40, 'Moyen');
+  const note = str(b.note, 160, 'Note');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const cur = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
+    if (!cur.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Commande introuvable.' }); }
+    const o = cur.rows[0];
+    if (!o.installment) bad('Cette commande n’est pas en paiement échelonné.');
+    if (o.status === 'annulee') bad('Impossible d’ajouter un versement sur une commande annulée.');
+    const remaining = o.total - o.amount_paid;
+    if (remaining <= 0) bad('Cette commande est déjà entièrement soldée.');
+    const amount = intIn(b.amount, 1, remaining, 'Montant du versement');
+    await client.query('INSERT INTO order_payments (order_id, amount, method, note) VALUES ($1,$2,$3,$4)', [id, amount, method, note]);
+    const updated = await recalcOrderPayments(client, id, o.total);
+    await client.query('COMMIT');
+    res.status(201).json(updated);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}));
+
+admin.delete('/orders/:id/payments/:pid', wrap(async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const pid = parseInt(req.params.pid, 10);
+  if (!Number.isInteger(id) || !Number.isInteger(pid)) bad('Identifiant invalide.');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const cur = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
+    if (!cur.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Commande introuvable.' }); }
+    const o = cur.rows[0];
+    if (o.status === 'annulee') bad('Impossible de modifier une commande annulée.');
+    const del = await client.query('DELETE FROM order_payments WHERE id = $1 AND order_id = $2', [pid, id]);
+    if (!del.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Versement introuvable.' }); }
+    const updated = await recalcOrderPayments(client, id, o.total);
+    await client.query('COMMIT');
+    res.json(updated);
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     throw e;
@@ -520,12 +693,18 @@ function csvCell(v) {
 }
 admin.get('/orders.csv', wrap(async (req, res) => {
   const r = await pool.query('SELECT * FROM orders ORDER BY created DESC');
-  const head = ['Commande', 'Date', 'Statut', 'Client', 'Téléphone', 'E-mail', 'Ville', 'Adresse', 'Livraison', 'Paiement', 'Payée', 'Sous-total', 'Frais de livraison', 'Total', 'Articles', 'Note'];
-  const rows = r.rows.map((o) => [
-    o.code, new Date(o.created).toISOString(), o.status, o.customer_name, o.phone, o.email, o.city, o.address,
-    o.delivery === 'retrait' ? 'Retrait' : 'Livraison', o.payment === 'mobile' ? 'Mobile Money' : 'À la livraison', o.paid ? 'oui' : 'non',
-    o.subtotal, o.delivery_fee, o.total, o.items.map((i) => i.qty + ' x ' + i.name).join(' | '), o.note
-  ]);
+  const head = ['Commande', 'Date', 'Statut', 'Client', 'Téléphone', 'E-mail', 'Ville', 'Adresse', 'Livraison', 'Paiement', 'Mode', 'Payée', 'Montant payé', 'Reste à payer', 'Échéance', 'Sous-total', 'Frais de livraison', 'Total', 'Articles', 'Note'];
+  const rows = r.rows.map((o) => {
+    const paidAmt = o.installment ? (o.amount_paid || 0) : (o.paid ? o.total : 0);
+    const rem = Math.max(0, o.total - paidAmt);
+    return [
+      o.code, new Date(o.created).toISOString(), o.status, o.customer_name, o.phone, o.email, o.city, o.address,
+      o.delivery === 'retrait' ? 'Retrait' : 'Livraison', o.payment === 'mobile' ? 'Mobile Money' : 'À la livraison',
+      o.installment ? 'Échelonné (' + o.duration_months + ' mois)' : 'Complet',
+      o.paid ? 'oui' : 'non', paidAmt, rem, o.due_at ? new Date(o.due_at).toISOString().slice(0, 10) : '',
+      o.subtotal, o.delivery_fee, o.total, o.items.map((i) => i.qty + ' x ' + i.name).join(' | '), o.note
+    ];
+  });
   const csv = '﻿' + [head].concat(rows).map((row) => row.map(csvCell).join(';')).join('\r\n');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="commandes.csv"');
@@ -544,6 +723,7 @@ admin.put('/settings', express.json({ limit: '8kb' }), wrap(async (req, res) => 
     if (Object.prototype.hasOwnProperty.call(b, k)) out[k] = intIn(b[k], INT_FIELDS[k][0], INT_FIELDS[k][1], k);
   }
   if (Object.prototype.hasOwnProperty.call(b, 'pickupEnabled')) out.pickupEnabled = b.pickupEnabled === true;
+  if (Object.prototype.hasOwnProperty.call(b, 'installmentEnabled')) out.installmentEnabled = b.installmentEnabled === true;
   if (Object.prototype.hasOwnProperty.call(b, 'whatsapp')) {
     const d = digitsOf(b.whatsapp);
     if (d && (d.length < 8 || d.length > 15)) bad('Numéro WhatsApp invalide. Format international, par exemple 2250700000000.');

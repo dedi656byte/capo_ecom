@@ -178,8 +178,9 @@
   /* ---------- Commandes ---------- */
   function orders() {
     return C.api('GET', '/api/admin/orders').then(function (all) {
-      var filter = 'toutes';
+      var filter = 'toutes', openIds = {};
       var listBox = h('div');
+      function isOverdue(o) { return o.installment && !o.paid && o.status !== 'annulee' && o.dueAt && new Date(o.dueAt) < new Date(); }
       function pillFor(st) { return h('span', { class: 'pill ' + (st === 'nouvelle' ? 'warn' : st === 'annulee' ? 'no' : st === 'livree' ? 'ok' : '') }, STATUS[st] || st); }
       function card(o) {
         var sel = h('select', { 'aria-label': 'Statut de la commande ' + o.code, disabled: o.status === 'annulee' },
@@ -198,26 +199,77 @@
           h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { sel.value = o.status; cancelBox.hidden = true; } }, 'Non'));
         var paid = h('input', { type: 'checkbox', checked: o.paid, disabled: o.status === 'annulee', onchange: function () { patch({ paid: this.checked }); } });
         var wa = String(o.phone || '').replace(/\D/g, '');
-        return h('details', { class: 'order' },
-          h('summary', null, h('strong', null, o.code), h('span', null, o.name + ' · ' + C.fcfa(o.total)), pillFor(o.status), h('span', { class: 'muted small' }, C.date(o.created))),
+        var rem = Math.max(0, o.total - (o.amountPaid || 0));
+        var overdue = isOverdue(o);
+        var payBox = null;
+        if (o.installment) {
+          var pAmt = h('input', { type: 'number', min: 1, max: Math.max(1, rem), step: 1, inputmode: 'numeric', value: o.payments && !o.payments.length && o.minDeposit > 0 && o.minDeposit < rem ? o.minDeposit : rem });
+          var pMet = h('select', null, ['Wave', 'Orange Money', 'MTN', 'Moov', 'Espèces', 'Autre'].map(function (m) { return h('option', { value: m }, m); }));
+          var pNote = h('input', { type: 'text', placeholder: 'Référence ou note (facultatif)', maxlength: 160 });
+          var pBtn = h('button', { class: 'btn btn-gold btn-sm', type: 'submit' }, 'Enregistrer le versement');
+          var pForm = rem > 0 && o.status !== 'annulee' ? h('form', {
+            class: 'pay-form', onsubmit: function (e) {
+              e.preventDefault();
+              pBtn.disabled = true;
+              C.api('POST', '/api/admin/orders/' + o.id + '/payments', { amount: Number(pAmt.value || 0), method: pMet.value, note: pNote.value.trim() }).then(function (r) {
+                Object.assign(o, r); C.toast('Versement enregistré'); draw();
+              }, function (x) { pBtn.disabled = false; C.toast(x.message, true); });
+            }
+          }, h('div', { class: 'pay-row' }, pAmt, pMet), pNote, pBtn) : null;
+          payBox = h('div', { class: 'inst-admin' },
+            h('p', { class: 'small' }, h('strong', null, o.paid ? 'Soldée : ' : 'Payé : '), C.fcfa(o.amountPaid || 0) + ' / ' + C.fcfa(o.total), rem > 0 ? ' (reste ' + C.fcfa(rem) + ')' : ''),
+            o.dueAt ? h('p', { class: 'small ' + (overdue ? 'err' : 'muted') }, (overdue ? 'Échéance dépassée : ' : 'Échéance : ') + C.day(o.dueAt)) : null,
+            (o.payments && o.payments.length) ? h('ul', { class: 'paylist' }, o.payments.map(function (p) {
+              return h('li', null,
+                h('span', null, C.day(p.created) + (p.method ? ' · ' + p.method : '') + (p.note ? ' (' + p.note + ')' : '') + ' — ' + C.fcfa(p.amount)),
+                o.status !== 'annulee' ? h('button', {
+                  class: 'linkbtn small', type: 'button', onclick: function () {
+                    C.api('DELETE', '/api/admin/orders/' + o.id + '/payments/' + p.id).then(function (r) {
+                      Object.assign(o, r); C.toast('Versement supprimé'); draw();
+                    }, function (x) { C.toast(x.message, true); });
+                  }
+                }, 'Retirer') : null);
+            })) : h('p', { class: 'hint' }, 'Aucun versement enregistré.'),
+            pForm);
+        }
+        return h('details', { class: 'order', open: !!openIds[o.id], ontoggle: function () { if (this.open) openIds[o.id] = true; else delete openIds[o.id]; } },
+          h('summary', null, h('strong', null, o.code),
+            h('span', null, o.name + ' · ' + (o.installment ? C.fcfa(o.amountPaid || 0) + ' / ' + C.fcfa(o.total) : C.fcfa(o.total))),
+            h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, pillFor(o.status), overdue ? h('span', { class: 'pill no' }, 'En retard') : o.installment && !o.paid ? h('span', { class: 'pill warn' }, 'Échelonnée') : null),
+            h('span', { class: 'muted small' }, C.date(o.created))),
           h('div', { class: 'odetail' },
             h('div', null, h('h3', null, 'Client'), h('p', null, o.name), h('p', null, h('a', { href: 'tel:' + wa }, o.phone)), o.email ? h('p', null, o.email) : null,
               h('p', null, o.delivery === 'retrait' ? 'Retrait en boutique' : [o.address, o.city].filter(Boolean).join(', ')), o.note ? h('p', { class: 'muted' }, 'Remarque : ' + o.note) : null,
-              wa ? h('p', null, h('a', { class: 'btn btn-primary btn-sm', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Bonjour ' + o.name + ', c’est ' + 'la boutique à propos de votre commande ' + o.code + ' (' + C.fcfa(o.total) + ').'), target: '_blank', rel: 'noopener' }, 'Répondre au client sur WhatsApp')) : null),
+              wa ? h('p', null, h('a', { class: 'btn btn-primary btn-sm', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Bonjour ' + o.name + ', c’est la boutique à propos de votre commande ' + o.code + (o.installment && rem > 0 ? ' (reste à solder : ' + C.fcfa(rem) + ').' : ' (' + C.fcfa(o.total) + ').')), target: '_blank', rel: 'noopener' }, 'Répondre au client sur WhatsApp')) : null),
             h('div', null, h('h3', null, 'Articles'), h('ul', { class: 'sumlist' }, (o.items || []).map(function (i) { return h('li', null, h('span', null, i.qty + ' × ' + i.name), h('span', null, C.fcfa(i.price * i.qty))); })),
               h('div', { class: 'row' }, h('span', null, 'Livraison'), h('span', null, C.fcfa(o.deliveryFee))), h('div', { class: 'row total' }, h('span', null, 'Total'), h('span', null, C.fcfa(o.total)))),
-            h('div', null, h('h3', null, 'Traitement'), 
+            h('div', null, h('h3', null, 'Traitement'),
               h('div', { class: 'field', style: 'margin:10px 0' }, h('label', { class: 'lbl' }, 'Statut'), sel), cancelBox,
-              h('label', { class: 'switch' }, paid, 'Paiement reçu'))));
+              o.installment ? payBox : h('label', { class: 'switch' }, paid, 'Paiement reçu'))));
+      }
+      var chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtrer les commandes' });
+      function drawChips() {
+        var defs = [['toutes', 'Toutes (' + all.length + ')'],
+          ['echelonnees', 'Échelonnées (' + all.filter(function (o) { return o.installment && !o.paid && o.status !== 'annulee'; }).length + ')'],
+          ['retard', 'En retard (' + all.filter(isOverdue).length + ')']
+        ].concat(Object.keys(STATUS).map(function (k) {
+          return [k, STATUS[k] + ' (' + all.filter(function (o) { return o.status === k; }).length + ')'];
+        }));
+        chips.replaceChildren.apply(chips, defs.map(function (f) {
+          var on = f[0] === filter;
+          return h('button', { class: 'chip' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on, onclick: function () { filter = f[0]; draw(); } }, f[1]);
+        }));
       }
       function draw() {
-        var shown = all.filter(function (o) { return filter === 'toutes' || o.status === filter; });
+        var shown = all.filter(function (o) {
+          if (filter === 'toutes') return true;
+          if (filter === 'echelonnees') return o.installment && !o.paid && o.status !== 'annulee';
+          if (filter === 'retard') return isOverdue(o);
+          return o.status === filter;
+        });
         listBox.replaceChildren.apply(listBox, shown.length ? shown.map(card) : [h('p', { class: 'muted' }, 'Aucune commande.')]);
-        C.$$('.chip', chips).forEach(function (c) { var on = c.dataset.f === filter; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+        drawChips();
       }
-      var chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtrer par statut' }, [['toutes', 'Toutes (' + all.length + ')']].concat(Object.keys(STATUS).map(function (k) {
-        return [k, STATUS[k] + ' (' + all.filter(function (o) { return o.status === k; }).length + ')'];
-      })).map(function (f) { return h('button', { class: 'chip', type: 'button', 'data-f': f[0], onclick: function () { filter = f[0]; draw(); } }, f[1]); }));
       shell('commandes', h('div', null, h('div', { class: 'sec-head' }, h('h1', { style: 'margin:0' }, 'Commandes'), h('a', { class: 'btn btn-ghost', href: '/api/admin/orders.csv' }, 'Exporter en CSV')), chips, listBox));
       draw();
     });
@@ -246,13 +298,15 @@
         draw(); return box;
       }
       var pickup = h('input', { type: 'checkbox', id: 's-pickup', checked: s.pickupEnabled });
+      var instEn = h('input', { type: 'checkbox', id: 's-inst', checked: s.installmentEnabled !== false });
       var btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Enregistrer les réglages');
       var form = h('form', {
         onsubmit: function (e) {
           e.preventDefault(); err.hidden = true; btn.disabled = true;
-          var body = { pickupEnabled: pickup.checked, heroImage: hero, aboutImage: about };
+          var body = { pickupEnabled: pickup.checked, installmentEnabled: instEn.checked, heroImage: hero, aboutImage: about };
           ['shopName', 'tagline', 'phone', 'whatsapp', 'email', 'address', 'hours', 'announcement', 'aboutText'].forEach(function (k) { body[k] = f[k].value.trim(); });
           body.deliveryFee = Number(f.deliveryFee.value || 0); body.freeDeliveryFrom = Number(f.freeDeliveryFrom.value || 0);
+          body.installmentMinPercent = Number(f.installmentMinPercent.value || 30);
           C.api('PUT', '/api/admin/settings', body).then(function () { C.toast('Réglages enregistrés'); btn.disabled = false; }, function (x) {
             if (x.status === 401) return loginView('Session expirée. Reconnectez-vous.');
             err.textContent = x.message; err.hidden = false; btn.disabled = false; err.scrollIntoView({ block: 'center' });
@@ -267,6 +321,9 @@
         h('section', { class: 'panel' }, h('h2', null, 'Livraison'), h('div', { class: 'fgrid' },
           text('deliveryFee', 'Frais de livraison (FCFA)', null, false, 'number'), text('freeDeliveryFrom', 'Livraison offerte dès (FCFA)', '0 pour ne jamais offrir la livraison.', false, 'number'),
           h('div', { class: 'full checks' }, h('label', null, pickup, 'Proposer le retrait en boutique')))),
+        h('section', { class: 'panel' }, h('h2', null, 'Paiement petit à petit'), h('div', { class: 'fgrid' },
+          h('div', { class: 'full checks' }, h('label', null, instEn, 'Autoriser les clients à payer en plusieurs versements (max 6 mois)')),
+          text('installmentMinPercent', 'Acompte minimum conseillé (%)', 'Entre 5 % et 90 % du total de la commande.', false, 'number'))),
         h('div', { class: 'form-actions' }, btn));
       shell('reglages', h('div', null, h('h1', null, 'Réglages'), form));
     });

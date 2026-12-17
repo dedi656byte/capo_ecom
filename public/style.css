@@ -361,3 +361,18 @@ details.order[open] summary{border-bottom:1px solid var(--line)}
 .login{max-width:420px;margin:12vh auto}
 .login h1{font:500 2rem/1.1 var(--display);margin-bottom:6px;color:var(--heading)}
 .login form{display:grid;gap:14px;margin-top:20px}
+
+/* Paiement petit à petit */
+.inst-box{margin-top:14px;padding:16px;border-radius:var(--r-sm);background:var(--surface-alt);border:1px solid var(--line)}
+.inst-note{margin-top:14px;padding:12px 16px;border-radius:var(--r-sm);background:var(--surface-alt);border:1px solid var(--line);display:grid;gap:4px;font-size:.94rem}
+.inst-note strong{color:var(--heading)}
+.inst-note span{color:var(--muted)}
+.inst-track{margin-top:16px;padding:16px;border-radius:var(--r-sm);background:var(--surface-alt);border:1px solid var(--line)}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0}
+.prog-bar{height:100%;border-radius:999px;background:var(--gold);transition:width .3s ease}
+.paylist{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--line);display:grid;gap:6px;font-size:.9rem}
+.paylist li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.inst-admin{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.pay-form{display:grid;gap:8px;margin-top:12px}
+.pay-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:480px){.pay-row{grid-template-columns:1fr}}
