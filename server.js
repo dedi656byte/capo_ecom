@@ -440,59 +440,6 @@ app.post('/api/orders', express.json({ limit: '32kb' }), wrap(async (req, res) =
   }
 }));
 
-admin.post('/orders/:id/payments', express.json({ limit: '2kb' }), wrap(async (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  if (!Number.isInteger(id)) bad('Commande invalide.');
-  const b = req.body || {};
-  const method = str(b.method, 40, 'Moyen');
-  const note = str(b.note, 160, 'Note');
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const cur = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
-    if (!cur.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Commande introuvable.' }); }
-    const o = cur.rows[0];
-    if (!o.installment) bad('Cette commande n’est pas en paiement échelonné.');
-    if (o.status === 'annulee') bad('Impossible d’ajouter un versement sur une commande annulée.');
-    const remaining = o.total - o.amount_paid;
-    if (remaining <= 0) bad('Cette commande est déjà entièrement soldée.');
-    const amount = intIn(b.amount, 1, remaining, 'Montant du versement');
-    await client.query('INSERT INTO order_payments (order_id, amount, method, note) VALUES ($1,$2,$3,$4)', [id, amount, method, note]);
-    const updated = await recalcOrderPayments(client, id, o.total);
-    await client.query('COMMIT');
-    res.status(201).json(updated);
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw e;
-  } finally {
-    client.release();
-  }
-}));
-
-admin.delete('/orders/:id/payments/:pid', wrap(async (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const pid = parseInt(req.params.pid, 10);
-  if (!Number.isInteger(id) || !Number.isInteger(pid)) bad('Identifiant invalide.');
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const cur = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
-    if (!cur.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Commande introuvable.' }); }
-    const o = cur.rows[0];
-    if (o.status === 'annulee') bad('Impossible de modifier une commande annulée.');
-    const del = await client.query('DELETE FROM order_payments WHERE id = $1 AND order_id = $2', [pid, id]);
-    if (!del.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Versement introuvable.' }); }
-    const updated = await recalcOrderPayments(client, id, o.total);
-    await client.query('COMMIT');
-    res.json(updated);
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw e;
-  } finally {
-    client.release();
-  }
-}));
-
 app.get('/api/orders/lookup', wrap(async (req, res) => {
   if (limited('lookup:' + req.ip, 20, 10 * 60 * 1000)) bad('Trop d’essais. Réessayez dans quelques minutes.', 429);
   const code = typeof req.query.code === 'string' ? req.query.code.trim().toUpperCase().slice(0, 20) : '';
