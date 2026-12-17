@@ -1,4 +1,4 @@
-# Maison Adjoua — petite boutique en ligne
+# Yasmine Boutique — petite boutique en ligne
 
 Site de vente en ligne complet : catalogue, panier, commande, suivi, et un espace administrateur protégé par mot de passe pour créer et gérer les produits, les commandes et les réglages.
 

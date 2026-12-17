@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS order_payments (
 CREATE INDEX IF NOT EXISTS order_payments_order_idx ON order_payments (order_id, created ASC);`;
 
 const DEFAULT_SETTINGS = {
-  shopName: 'Maison Adjoua',
+  shopName: 'Yasmine Boutique',
   tagline: 'Mode, beauté et décoration faites main en Côte d’Ivoire.',
   phone: '+225 07 00 00 00 00',
   whatsapp: '2250700000000',
