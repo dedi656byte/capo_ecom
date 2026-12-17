@@ -122,19 +122,25 @@ async function getSettings() {
 async function initDb() {
   await pool.query(SCHEMA);
   const done = await pool.query("SELECT value FROM settings WHERE key = 'seeded'");
-  if (done.rowCount && done.rows[0].value === 'v2') return;
+  if (done.rowCount && done.rows[0].value === 'v3') return;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const isFresh = !done.rowCount;
-    const list = isFresh ? SEED : SEED.filter((p) => Number(p.id.slice(1)) > 12);
-    for (const p of list) {
+    for (const p of SEED) {
       await client.query(
-        'INSERT INTO products (id, name, description, price, compare_price, category, stock, featured, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING',
-        [p.id, p.name, p.description, p.price, p.comparePrice, p.category, p.stock, p.featured, p.sort]
+        'INSERT INTO images (id, type, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING',
+        [p.imageId, 'image/svg+xml', p.imageData]
+      );
+      await client.query(
+        'INSERT INTO products (id, name, description, price, compare_price, category, stock, images, featured, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING',
+        [p.id, p.name, p.description, p.price, p.comparePrice, p.category, p.stock, [p.imageId], p.featured, p.sort]
+      );
+      await client.query(
+        "UPDATE products SET images = $2 WHERE id = $1 AND COALESCE(array_length(images, 1), 0) = 0",
+        [p.id, [p.imageId]]
       );
     }
-    await client.query("INSERT INTO settings (key, value) VALUES ('seeded', '\"v2\"') ON CONFLICT (key) DO UPDATE SET value = '\"v2\"'");
+    await client.query("INSERT INTO settings (key, value) VALUES ('seeded', '\"v3\"') ON CONFLICT (key) DO UPDATE SET value = '\"v3\"'");
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK');
