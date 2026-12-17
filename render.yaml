@@ -8,7 +8,7 @@ databases:
 
 services:
   - type: web
-    name: boutique-adjoua
+    name: yasmine-boutique
     runtime: node
     plan: free
     buildCommand: npm install
